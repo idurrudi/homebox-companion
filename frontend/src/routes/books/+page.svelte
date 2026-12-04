@@ -128,13 +128,49 @@
 	}
 
 	function suggestedTagIds() {
-		const desired = [
-			language ? `language:${language.toLowerCase()}` : '',
-			childrenStatus === 'yes' ? 'children' : '',
-			ageRange ? ageRange.toLowerCase() : '',
-		].filter(Boolean);
+		const languageAliases: string[] = [];
+		const commonLanguageAliases: Record<string, string[]> = {
+			de: ['deutsch', 'german'],
+			en: ['english', 'englisch'],
+			fr: ['français', 'french'],
+			es: ['español', 'spanish'],
+			it: ['italienisch', 'italian'],
+			nl: ['nederlands', 'dutch', 'niederländisch'],
+		};
+		let languageCode = '';
+		if (language) {
+			languageCode = language.toLowerCase();
+			languageAliases.push(...(commonLanguageAliases[languageCode] ?? []));
+			try {
+				const localizedName = new Intl.DisplayNames(['de'], { type: 'language' })
+					.of(languageCode)
+					?.toLowerCase();
+				if (localizedName && localizedName !== languageCode) languageAliases.push(localizedName);
+			} catch {
+				// Use the provider's language code if the browser lacks DisplayNames.
+			}
+		}
+		const otherHints = childrenStatus === 'yes' ? ['children', 'kinder'] : [];
+		const ageMatch = ageRange
+			.match(/\d+\s*[–-]\s*\d+/)?.[0]
+			.replace(/\s/g, '')
+			.replace('–', '-');
+		if (ageMatch) otherHints.push(ageMatch);
 		return tagsList
-			.filter((tag) => desired.some((hint) => tag.name.toLowerCase().includes(hint)))
+			.filter((tag) => {
+				const name = tag.name.toLowerCase();
+				const tokens = name.split(/[^a-z0-9]+/);
+				const codeMatches = languageCode
+					? name === languageCode ||
+						name.includes(`language:${languageCode}`) ||
+						tokens.includes(languageCode)
+					: false;
+				return (
+					codeMatches ||
+					languageAliases.some((alias) => name.includes(alias)) ||
+					otherHints.some((hint) => name.includes(hint))
+				);
+			})
 			.map((tag) => tag.id);
 	}
 
