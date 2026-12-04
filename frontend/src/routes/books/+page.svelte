@@ -184,7 +184,21 @@
 				],
 			});
 			if (result.created.length) {
-				showToast(`„${title}“ wurde in Homebox gespeichert.`, 'success');
+				const createdId = result.created[0]?.id;
+				let coverFailed = false;
+				if (createdId && lookup.book?.cover_url) {
+					try {
+						await books.attachCover(createdId, lookup.isbn);
+					} catch {
+						coverFailed = true;
+					}
+				}
+				showToast(
+					coverFailed
+						? `„${title}“ gespeichert; das Cover konnte nicht angehängt werden.`
+						: `„${title}“ wurde in Homebox gespeichert.`,
+					coverFailed ? 'warning' : 'success'
+				);
 				lookup = null;
 				isbn = '';
 				title = '';
@@ -321,7 +335,8 @@
 				>
 				<p class="text-caption text-neutral-500">
 					Vorschläge werden als Homebox-Felder gespeichert. Tags werden nur zugeordnet, wenn
-					passende Tags in Homebox bereits existieren.
+					passende Tags in Homebox bereits existieren. Ein verfügbares Cover wird nach deiner
+					Bestätigung als Bild angehängt.
 				</p>
 				<Button
 					variant="primary"

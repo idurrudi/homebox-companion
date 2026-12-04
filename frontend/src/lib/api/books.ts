@@ -24,4 +24,9 @@ export interface BookLookupResponse {
 export const books = {
 	lookup: (isbn: string, signal?: AbortSignal) =>
 		request<BookLookupResponse>(`/books/lookup?isbn=${encodeURIComponent(isbn)}`, { signal }),
+	attachCover: (itemId: string, isbn: string, signal?: AbortSignal) =>
+		request<{ attached: boolean }>(
+			`/books/${encodeURIComponent(itemId)}/cover?isbn=${encodeURIComponent(isbn)}`,
+			{ method: 'POST', signal }
+		),
 };

@@ -2,6 +2,7 @@
 
 import re
 from typing import Annotated, Any
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,6 +12,9 @@ from homebox_companion import HomeboxGateway
 from ..dependencies import get_gateway
 
 router = APIRouter()
+
+_COVER_HOSTS = {"books.google.com", "books.googleusercontent.com", "covers.openlibrary.org"}
+_MAX_COVER_BYTES = 5 * 1024 * 1024
 
 
 def normalize_isbn(value: str) -> str:
@@ -119,3 +123,66 @@ async def lookup_book(
     except (httpx.HTTPError, ValueError):
         book = None
     return {"isbn": normalized, "book": book, "duplicates": duplicates}
+
+
+@router.post("/books/{item_id}/cover")
+async def attach_book_cover(
+    item_id: str,
+    isbn: Annotated[str, Query(min_length=10, max_length=20)],
+    gateway: Annotated[HomeboxGateway, Depends(get_gateway)],
+) -> dict[str, Any]:
+    """Fetch the reviewed book's provider cover and attach it to the saved item."""
+    normalized = normalize_isbn(isbn)
+    if not valid_isbn(normalized):
+        raise HTTPException(status_code=422, detail="Invalid ISBN-10 or ISBN-13 checksum")
+
+    item = await gateway.get_item(item_id)
+    item_isbns = {
+        normalize_isbn(str(value))
+        for field in item.get("fields", []) or []
+        if "isbn" in str(field.get("name", "")).lower()
+        for value in field.values()
+        if isinstance(value, str)
+    }
+    if normalized not in item_isbns:
+        raise HTTPException(status_code=409, detail="The saved item does not match this ISBN")
+
+    book = await _provider_lookup(normalized)
+    cover_url = book.get("cover_url", "") if book else ""
+    parsed = urlparse(cover_url)
+    if parsed.scheme != "https" or parsed.hostname not in _COVER_HOSTS:
+        raise HTTPException(status_code=404, detail="No supported cover image is available for this ISBN")
+
+    timeout = httpx.Timeout(10.0, connect=3.0)
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        async with client.stream("GET", cover_url, headers={"Accept": "image/jpeg,image/png,image/webp"}) as response:
+            response.raise_for_status()
+            mime_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
+            if mime_type not in {"image/jpeg", "image/png", "image/webp"}:
+                raise HTTPException(status_code=415, detail="The metadata provider returned an unsupported image")
+            chunks: list[bytes] = []
+            size = 0
+            async for chunk in response.aiter_bytes():
+                size += len(chunk)
+                if size > _MAX_COVER_BYTES:
+                    raise HTTPException(status_code=413, detail="The book cover exceeds the 5 MB limit")
+                chunks.append(chunk)
+
+    image = b"".join(chunks)
+    signatures = {
+        "image/jpeg": image.startswith(b"\xff\xd8\xff"),
+        "image/png": image.startswith(b"\x89PNG\r\n\x1a\n"),
+        "image/webp": image.startswith(b"RIFF") and image[8:12] == b"WEBP",
+    }
+    if not signatures.get(mime_type, False):
+        raise HTTPException(status_code=415, detail="The cover image content did not match its media type")
+
+    extension = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[mime_type]
+    result = await gateway.upload_attachment(
+        item_id=item_id,
+        file_bytes=image,
+        filename=f"book-cover-{normalized}.{extension}",
+        mime_type=mime_type,
+        attachment_type="photo",
+    )
+    return {"attached": True, "attachment": result}

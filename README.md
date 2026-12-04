@@ -169,6 +169,7 @@ When editing an AI profile, leave the API key blank to keep its saved key, inclu
 
 - Scan an ISBN-13 barcode with the device camera or enter an ISBN-10/13 manually
 - Review and edit matched book details before saving; metadata comes from Google Books with Open Library fallback
+- Attach the matched cover image to the Homebox item when the provider supplies a supported image
 - See source-linked Google Books ratings when available; rating availability varies by edition
 - Review language, children's-book and age-range suggestions before they are stored as Homebox fields
 - Check Homebox for an existing ISBN before creating an entry
