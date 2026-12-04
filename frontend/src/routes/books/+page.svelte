@@ -35,7 +35,7 @@
 	let title = $state('');
 	let author = $state('');
 	let language = $state('');
-	let childrenBook = $state(false);
+	let childrenStatus = $state<'unknown' | 'yes' | 'no'>('unknown');
 	let ageRange = $state('');
 
 	async function loadChoices() {
@@ -63,6 +63,11 @@
 		loading = true;
 		error = '';
 		lookup = null;
+		title = '';
+		author = '';
+		language = '';
+		childrenStatus = 'unknown';
+		ageRange = '';
 		try {
 			lookup = await books.lookup(isbn.trim());
 			if (lookup.book) {
@@ -70,12 +75,15 @@
 				author = lookup.book.authors.join(', ');
 				language = lookup.book.language || '';
 				const topics = [...lookup.book.categories, lookup.book.description].join(' ').toLowerCase();
-				childrenBook = /children|juvenile|picture book|young adult/.test(topics);
+				childrenStatus = /children|juvenile|picture book|young adult/.test(topics)
+					? 'yes'
+					: 'unknown';
+				if (!lookup.book.categories.length && !lookup.book.description) childrenStatus = 'unknown';
 				ageRange = /young adult/.test(topics)
 					? '12–18 (Vorschlag)'
 					: /picture book/.test(topics)
 						? '3–6 (Vorschlag)'
-						: childrenBook
+						: childrenStatus === 'yes'
 							? '6–12 (Vorschlag)'
 							: '';
 			} else {
@@ -122,7 +130,7 @@
 	function suggestedTagIds() {
 		const desired = [
 			language ? `language:${language.toLowerCase()}` : '',
-			childrenBook ? 'children' : '',
+			childrenStatus === 'yes' ? 'children' : '',
 			ageRange ? ageRange.toLowerCase() : '',
 		].filter(Boolean);
 		return tagsList
@@ -164,7 +172,8 @@
 							Autor: author.trim(),
 							Verlag: lookup.book?.publisher || '',
 							Sprache: language || '',
-							Kinderbuch: childrenBook ? 'Ja (Vorschlag)' : 'Nein (Vorschlag)',
+							Kinderbuch:
+								childrenStatus === 'yes' ? 'Ja' : childrenStatus === 'no' ? 'Nein' : 'Unbekannt',
 							Altersempfehlung: ageRange,
 							'Bewertung Google Books':
 								rating === null || rating === undefined
@@ -180,6 +189,9 @@
 				isbn = '';
 				title = '';
 				author = '';
+				language = '';
+				childrenStatus = 'unknown';
+				ageRange = '';
 			} else {
 				error = result.errors.join(' ') || 'Homebox hat den Eintrag nicht gespeichert.';
 			}
@@ -293,9 +305,12 @@
 						placeholder="z. B. de"
 					/></label
 				>
-				<label class="flex items-center gap-2 text-body-sm text-neutral-300"
-					><input type="checkbox" bind:checked={childrenBook} /> Kinderbuch (automatischer Vorschlag,
-					bitte prüfen)</label
+				<label class="block text-body-sm text-neutral-300"
+					>Zielgruppe<select class="input mt-1 w-full" bind:value={childrenStatus}>
+						<option value="unknown">Unbekannt / bitte prüfen</option>
+						<option value="yes">Kinderbuch</option>
+						<option value="no">Kein Kinderbuch</option>
+					</select></label
 				>
 				<label class="block text-body-sm text-neutral-300"
 					>Altersempfehlung<input
