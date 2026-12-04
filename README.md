@@ -165,6 +165,14 @@ When editing an AI profile, leave the API key blank to keep its saved key, inclu
 - Create new locations on the fly
 - Keep parent containers and physical locations separate on Homebox 0.27+
 
+### Book Intake
+
+- Scan an ISBN-13 barcode with the device camera or enter an ISBN-10/13 manually
+- Review and edit matched book details before saving; metadata comes from Google Books with Open Library fallback
+- See source-linked Google Books ratings when available; rating availability varies by edition
+- Review language, children's-book and age-range suggestions before they are stored as Homebox fields
+- Check Homebox for an existing ISBN before creating an entry
+
 ### Customization
 - Configure how AI formats each field (name style, description format, etc.)
 - Set a default tag for all detected items
