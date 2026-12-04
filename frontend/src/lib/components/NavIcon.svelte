@@ -3,6 +3,7 @@
 	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import Settings from '@lucide/svelte/icons/settings';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
+	import BookOpen from '@lucide/svelte/icons/book-open';
 
 	interface Props {
 		icon: NavItem['icon'];
@@ -21,4 +22,6 @@
 	<Settings size={iconSize} strokeWidth={1.75} />
 {:else if icon === 'chat'}
 	<MessageSquare size={iconSize} strokeWidth={1.75} />
+{:else if icon === 'book'}
+	<BookOpen size={iconSize} strokeWidth={1.75} />
 {/if}
