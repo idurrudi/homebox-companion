@@ -30,7 +30,7 @@
 	let saving = $state(false);
 	let error = $state('');
 	let cameraOpen = $state(false);
-	let video: HTMLVideoElement | undefined;
+	let video = $state<HTMLVideoElement | undefined>();
 	let scannerControls: { stop: () => void } | null = null;
 	let title = $state('');
 	let author = $state('');
