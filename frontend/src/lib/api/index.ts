@@ -25,6 +25,7 @@ export {
 
 // Re-export domain APIs
 export { auth } from './auth';
+export { books, type BookMetadata, type BookLookupResponse } from './books';
 export { groups } from './groups';
 export { locations } from './locations';
 export { tags } from './tags';
